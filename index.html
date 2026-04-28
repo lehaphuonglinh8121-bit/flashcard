@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Flashcard TOPIK PRO</title>
+
+<style>
+body { font-family: Arial; text-align: center; background: #f0f2f5; }
+
+.topics button {
+  margin: 5px; padding: 8px 12px;
+  border-radius: 8px; border: none;
+  background: #ddd; cursor: pointer;
+}
+
+.topics button.active {
+  background: #4CAF50; color: white;
+}
+
+.card {
+  width: 360px; height: 240px;
+  margin: 30px auto;
+  perspective: 1000px; cursor: pointer;
+}
+
+.inner-card {
+  width: 100%; height: 100%;
+  transition: transform 0.6s;
+  transform-style: preserve-3d;
+  position: relative;
+}
+
+.card.flip .inner-card { transform: rotateY(180deg); }
+
+.front, .back {
+  position: absolute;
+  width: 100%; height: 100%;
+  border-radius: 12px;
+  backface-visibility: hidden;
+  padding: 20px; box-sizing: border-box;
+}
+
+.front {
+  background: #4CAF50;
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 26px;
+}
+
+.back {
+  background: #2196F3;
+  color: white;
+  transform: rotateY(180deg);
+}
+
+.controls button {
+  margin: 5px; padding: 10px 15px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>Flashcard TOPIK 1 🇰🇷</h2>
+<h3 id="topicName"></h3>
+
+<div class="topics" id="topics"></div>
+
+<div class="card" onclick="flipCard()">
+  <div class="inner-card">
+    <div class="front" id="front"></div>
+    <div class="back" id="back"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="speak()">🔊 Nghe</button>
+  <button onclick="nextCard()">⏭️ Tiếp</button>
+</div>
+
+<p id="count"></p>
+
+<script>
+
+// ===== DATA 10 CHỦ ĐỀ =====
+const data = {
+
+"Gia đình": [
+{k:"어머니",p:"eo-meo-ni",m:"Mẹ",ex:"어머니가 요리해요",vi:"Mẹ nấu ăn"},
+{k:"아버지",p:"a-beo-ji",m:"Bố",ex:"아버지는 회사에 가요",vi:"Bố đi làm"},
+{k:"형",p:"hyeong",m:"Anh trai",ex:"형이 커요",vi:"Anh trai cao"},
+{k:"누나",p:"nu-na",m:"Chị gái",ex:"누나가 예뻐요",vi:"Chị gái đẹp"},
+{k:"동생",p:"dong-saeng",m:"Em",ex:"동생이 어려요",vi:"Em nhỏ"},
+{k:"가족",p:"ga-jok",m:"Gia đình",ex:"가족이 많아요",vi:"Gia đình đông"},
+{k:"남편",p:"nam-pyeon",m:"Chồng",ex:"남편이 일해요",vi:"Chồng làm việc"},
+{k:"아내",p:"a-nae",m:"Vợ",ex:"아내가 요리해요",vi:"Vợ nấu ăn"},
+{k:"할머니",p:"hal-meo-ni",m:"Bà",ex:"할머니가 집에 있어요",vi:"Bà ở nhà"},
+{k:"할아버지",p:"ha-ra-beo-ji",m:"Ông",ex:"할아버지가 TV 봐요",vi:"Ông xem TV"}
+],
+
+"Trường học": [
+{k:"학교",p:"hak-gyo",m:"Trường",ex:"학교에 가요",vi:"Đi học"},
+{k:"학생",p:"hak-saeng",m:"Học sinh",ex:"학생이에요",vi:"Là học sinh"},
+{k:"선생님",p:"seon-saeng-nim",m:"Giáo viên",ex:"선생님이 좋아요",vi:"GV tốt"},
+{k:"책",p:"chaek",m:"Sách",ex:"책을 읽어요",vi:"Đọc sách"},
+{k:"공부",p:"gong-bu",m:"Học",ex:"공부해요",vi:"Học"},
+{k:"시험",p:"si-heom",m:"Thi",ex:"시험 봐요",vi:"Thi"},
+{k:"교실",p:"gyo-sil",m:"Lớp",ex:"교실에 있어요",vi:"Ở lớp"},
+{k:"의자",p:"ui-ja",m:"Ghế",ex:"의자에 앉아요",vi:"Ngồi ghế"},
+{k:"책상",p:"chaek-sang",m:"Bàn",ex:"책상 위",vi:"Trên bàn"},
+{k:"칠판",p:"chil-pan",m:"Bảng",ex:"칠판을 봐요",vi:"Nhìn bảng"}
+],
+
+"Ăn uống": [
+{k:"밥",p:"bap",m:"Cơm",ex:"밥을 먹어요",vi:"Ăn cơm"},
+{k:"물",p:"mul",m:"Nước",ex:"물을 마셔요",vi:"Uống nước"},
+{k:"김치",p:"gim-chi",m:"Kimchi",ex:"김치를 좋아해요",vi:"Thích kimchi"},
+{k:"고기",p:"go-gi",m:"Thịt",ex:"고기를 먹어요",vi:"Ăn thịt"},
+{k:"우유",p:"u-yu",m:"Sữa",ex:"우유를 마셔요",vi:"Uống sữa"},
+{k:"과일",p:"gwa-il",m:"Trái cây",ex:"과일을 먹어요",vi:"Ăn trái cây"},
+{k:"사과",p:"sa-gwa",m:"Táo",ex:"사과를 먹어요",vi:"Ăn táo"},
+{k:"빵",p:"ppang",m:"Bánh mì",ex:"빵을 사요",vi:"Mua bánh mì"},
+{k:"커피",p:"keo-pi",m:"Cà phê",ex:"커피를 마셔요",vi:"Uống cà phê"},
+{k:"차",p:"cha",m:"Trà",ex:"차를 마셔요",vi:"Uống trà"}
+],
+
+"Số đếm": [
+{k:"하나",p:"ha-na",m:"1",ex:"사과 하나",vi:"1 quả táo"},
+{k:"둘",p:"dul",m:"2",ex:"둘 있어요",vi:"Có 2"},
+{k:"셋",p:"set",m:"3",ex:"셋 주세요",vi:"Cho 3"},
+{k:"넷",p:"net",m:"4",ex:"넷 있어요",vi:"Có 4"},
+{k:"다섯",p:"da-seot",m:"5",ex:"다섯 명",vi:"5 người"},
+{k:"여섯",p:"yeo-seot",m:"6",ex:"여섯 개",vi:"6"},
+{k:"일곱",p:"il-gop",m:"7",ex:"일곱 살",vi:"7 tuổi"},
+{k:"여덟",p:"yeo-deol",m:"8",ex:"여덟 개",vi:"8"},
+{k:"아홉",p:"a-hop",m:"9",ex:"아홉 시",vi:"9 giờ"},
+{k:"열",p:"yeol",m:"10",ex:"열 개",vi:"10"}
+],
+
+"Thời gian": [
+{k:"오늘",p:"o-neul",m:"Hôm nay",ex:"오늘 공부해요",vi:"Hôm nay học"},
+{k:"내일",p:"nae-il",m:"Ngày mai",ex:"내일 만나요",vi:"Mai gặp"},
+{k:"어제",p:"eo-je",m:"Hôm qua",ex:"어제 갔어요",vi:"Hôm qua đi"},
+{k:"지금",p:"ji-geum",m:"Bây giờ",ex:"지금 가요",vi:"Đi ngay"},
+{k:"아침",p:"a-chim",m:"Sáng",ex:"아침에 먹어요",vi:"Ăn sáng"},
+{k:"점심",p:"jeom-sim",m:"Trưa",ex:"점심 먹어요",vi:"Ăn trưa"},
+{k:"저녁",p:"jeo-nyeok",m:"Tối",ex:"저녁 먹어요",vi:"Ăn tối"},
+{k:"시간",p:"si-gan",m:"Thời gian",ex:"시간이 없어요",vi:"Không có TG"},
+{k:"요일",p:"yo-il",m:"Thứ",ex:"월요일",vi:"Thứ 2"},
+{k:"주말",p:"ju-mal",m:"Cuối tuần",ex:"주말에 쉬어요",vi:"Nghỉ"}
+],
+
+"Địa điểm": [
+{k:"집",p:"jip",m:"Nhà",ex:"집에 있어요",vi:"Ở nhà"},
+{k:"회사",p:"hoe-sa",m:"Công ty",ex:"회사에 가요",vi:"Đi làm"},
+{k:"학교",p:"hak-gyo",m:"Trường",ex:"학교에 있어요",vi:"Ở trường"},
+{k:"식당",p:"sik-dang",m:"Nhà hàng",ex:"식당에서 먹어요",vi:"Ăn ngoài"},
+{k:"카페",p:"ka-pe",m:"Cafe",ex:"카페에 가요",vi:"Đi cafe"},
+{k:"병원",p:"byeong-won",m:"Bệnh viện",ex:"병원에 가요",vi:"Đi viện"},
+{k:"은행",p:"eun-haeng",m:"Ngân hàng",ex:"은행에 가요",vi:"Ra NH"},
+{k:"시장",p:"si-jang",m:"Chợ",ex:"시장에 가요",vi:"Đi chợ"},
+{k:"공원",p:"gong-won",m:"Công viên",ex:"공원에 가요",vi:"Đi CV"},
+{k:"집 앞",p:"jip ap",m:"Trước nhà",ex:"집 앞에 있어요",vi:"Trước nhà"}
+],
+
+"Động từ": [
+{k:"가다",p:"ga-da",m:"Đi",ex:"학교에 가다",vi:"Đi học"},
+{k:"오다",p:"o-da",m:"Đến",ex:"집에 오다",vi:"Về nhà"},
+{k:"먹다",p:"meok-da",m:"Ăn",ex:"밥을 먹다",vi:"Ăn cơm"},
+{k:"마시다",p:"ma-si-da",m:"Uống",ex:"물을 마시다",vi:"Uống nước"},
+{k:"보다",p:"bo-da",m:"Xem",ex:"TV를 보다",vi:"Xem TV"},
+{k:"읽다",p:"ik-da",m:"Đọc",ex:"책을 읽다",vi:"Đọc sách"},
+{k:"쓰다",p:"sseu-da",m:"Viết",ex:"글을 쓰다",vi:"Viết"},
+{k:"자다",p:"ja-da",m:"Ngủ",ex:"잠을 자다",vi:"Ngủ"},
+{k:"일하다",p:"il-ha-da",m:"Làm",ex:"회사에서 일하다",vi:"Làm việc"},
+{k:"공부하다",p:"gong-bu-ha-da",m:"Học",ex:"한국어 공부",vi:"Học Hàn"}
+],
+
+"Tính từ": [
+{k:"크다",p:"keu-da",m:"To",ex:"집이 커요",vi:"Nhà to"},
+{k:"작다",p:"jak-da",m:"Nhỏ",ex:"방이 작아요",vi:"Phòng nhỏ"},
+{k:"좋다",p:"jo-ta",m:"Tốt",ex:"날씨 좋아요",vi:"Thời tiết tốt"},
+{k:"나쁘다",p:"na-ppeu-da",m:"Xấu",ex:"기분 나빠요",vi:"Tệ"},
+{k:"많다",p:"man-ta",m:"Nhiều",ex:"사람 많아요",vi:"Nhiều người"},
+{k:"적다",p:"jeok-da",m:"Ít",ex:"돈 적어요",vi:"Ít tiền"},
+{k:"빠르다",p:"ppa-reu-da",m:"Nhanh",ex:"차 빨라요",vi:"Xe nhanh"},
+{k:"느리다",p:"neu-ri-da",m:"Chậm",ex:"느려요",vi:"Chậm"},
+{k:"덥다",p:"deop-da",m:"Nóng",ex:"날씨 더워요",vi:"Nóng"},
+{k:"춥다",p:"chup-da",m:"Lạnh",ex:"추워요",vi:"Lạnh"}
+],
+
+"Mua sắm": [
+{k:"사다",p:"sa-da",m:"Mua",ex:"옷을 사요",vi:"Mua đồ"},
+{k:"팔다",p:"pal-da",m:"Bán",ex:"물건 팔아요",vi:"Bán"},
+{k:"돈",p:"don",m:"Tiền",ex:"돈 있어요",vi:"Có tiền"},
+{k:"가격",p:"ga-gyeok",m:"Giá",ex:"비싸요",vi:"Đắt"},
+{k:"싸다",p:"ssa-da",m:"Rẻ",ex:"이거 싸요",vi:"Rẻ"},
+{k:"비싸다",p:"bi-ssa-da",m:"Đắt",ex:"비싸요",vi:"Đắt"},
+{k:"시장",p:"si-jang",m:"Chợ",ex:"시장 가요",vi:"Đi chợ"},
+{k:"가게",p:"ga-ge",m:"Shop",ex:"가게 있어요",vi:"Cửa hàng"},
+{k:"카드",p:"ka-deu",m:"Thẻ",ex:"카드로 사요",vi:"Thanh toán"},
+{k:"현금",p:"hyeon-geum",m:"Tiền mặt",ex:"현금 있어요",vi:"Tiền mặt"}
+],
+
+"Giao tiếp": [
+{k:"안녕하세요",p:"an-nyeong",m:"Xin chào",ex:"안녕하세요!",vi:"Chào"},
+{k:"감사합니다",p:"gam-sa",m:"Cảm ơn",ex:"감사합니다",vi:"Cảm ơn"},
+{k:"죄송합니다",p:"joe-song",m:"Xin lỗi",ex:"죄송합니다",vi:"Xin lỗi"},
+{k:"네",p:"ne",m:"Vâng",ex:"네",vi:"Vâng"},
+{k:"아니요",p:"aniyo",m:"Không",ex:"아니요",vi:"Không"},
+{k:"괜찮아요",p:"gwaenchan",m:"Ổn",ex:"괜찮아요",vi:"OK"},
+{k:"이름",p:"ireum",m:"Tên",ex:"이름 뭐예요",vi:"Tên gì"},
+{k:"어디",p:"eodi",m:"Đâu",ex:"어디 가요",vi:"Đi đâu"},
+{k:"뭐",p:"mwo",m:"Gì",ex:"뭐 먹어요",vi:"Ăn gì"},
+{k:"왜",p:"wae",m:"Tại sao",ex:"왜 그래요",vi:"Sao vậy"}
+]
+
+};
+
+// ===== LOGIC =====
+let currentTopic = "Gia đình";
+let words = data[currentTopic];
+let index = 0;
+
+const topicsDiv = document.getElementById("topics");
+
+Object.keys(data).forEach(topic => {
+  let btn = document.createElement("button");
+  btn.innerText = topic;
+  btn.onclick = () => selectTopic(topic, btn);
+  topicsDiv.appendChild(btn);
+});
+
+function selectTopic(topic, btn) {
+  currentTopic = topic;
+  words = data[topic];
+  randomCard();
+  showCard();
+
+  document.querySelectorAll(".topics button")
+    .forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+function randomCard() {
+  index = Math.floor(Math.random() * words.length);
+}
+
+function showCard() {
+  let w = words[index];
+
+  document.getElementById("topicName").innerText = currentTopic;
+
+  document.getElementById("front").innerHTML =
+    `<b>${w.k}</b><br>(${w.p})`;
+
+  document.getElementById("back").innerHTML =
+    `<b>${w.m}</b><br><br>${w.ex}<br>(${w.vi})`;
+
+  document.getElementById("count").innerText =
+    `Từ ${index + 1} / ${words.length}`;
+}
+
+function flipCard() {
+  document.querySelector(".card").classList.toggle("flip");
+}
+
+function nextCard() {
+  randomCard();
+  document.querySelector(".card").classList.remove("flip");
+  showCard();
+}
+
+function speak() {
+  let utter = new SpeechSynthesisUtterance(words[index].k);
+  utter.lang = "ko-KR";
+  speechSynthesis.speak(utter);
+}
+
+// INIT
+randomCard();
+showCard();
+document.querySelector(".topics button").classList.add("active");
+
+</script>
+
+</body>
+</html>
